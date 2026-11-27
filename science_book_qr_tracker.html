@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Science Book Check — QR Tracker</title>
+  <!-- QR Scanner & Generator Libraries (CDN with graceful fallback) -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #070b08;
+      --surface: #101712;
+      --surface-2: #17211a;
+      --border: #243328;
+      --accent: #98FB98;
+      --accent-dim: rgba(152, 251, 152, 0.14);
+      --accent-text: #051107;
+      --text: #eef5ef;
+      --muted: #8fa394;
+      --danger: #ff6b6b;
+      --warn: #ffd166;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 84px;
+      line-height: 1.45;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(7, 11, 8, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    header h1 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.2px;
+    }
+
+    header .sub {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 14px;
+    }
+
+    /* Selectors Bar */
+    .selectors {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .field-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 12px;
+    }
+
+    .field-box label {
+      display: block;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    select, input, textarea {
+      width: 100%;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-size: 0.92rem;
+      outline: none;
+    }
+
+    select:focus, input:focus, textarea:focus {
+      border-color: var(--accent);
+    }
+
+    .inline-add {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    /* Cards & Stats */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+
+    .card-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .stat {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .stat .num {
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .stat.pending .num { color: var(--warn); }
+    .stat.total .num { color: var(--text); }
+
+    .stat .lbl {
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.15s ease;
+    }
+
+    .btn:active { transform: scale(0.98); }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-text);
+      border-color: var(--accent);
+    }
+
+    .btn-danger {
+      border-color: rgba(255, 107, 107, 0.4);
+      color: var(--danger);
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      border-radius: 8px;
+    }
+
+    .btn-block { width: 100%; }
+
+    /* Scanner Viewport */
+    #reader {
+      width: 100%;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #000;
+      border: 1px solid var(--border);
+      margin-bottom: 10px;
+    }
+
+    .scan-banner {
+      padding: 11px 13px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 10px;
+      display: none;
+    }
+
+    .scan-banner.ok {
+      display: block;
+      background: rgba(152, 251, 152, 0.15);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+    }
+
+    .scan-banner.warn {
+      display: block;
+      background: rgba(255, 209, 102, 0.14);
+      border: 1px solid var(--warn);
+      color: var(--warn);
+    }
+
+    .scan-banner.err {
+      display: block;
+      background: rgba(255, 107, 107, 0.15);
+      border: 1px solid var(--danger);
+      color: var(--danger);
+    }
+
+    /* Filter Pills */
+    .pills {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .pill.active {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* Student Checklist */
+    .student-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .student-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      cursor: pointer;
+    }
+
+    .student-item.checked {
+      border-color: rgba(152, 251, 152, 0.45);
+      background: rgba(152, 251, 152, 0.06);
+    }
+
+    .stu-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .checkbox-box {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      border: 2px solid var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 0.85rem;
+      font-weight: 800;
+    }
+
+    .student-item.checked .checkbox-box {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-text);
+    }
+
+    .stu-name {
+      font-weight: 600;
+      font-size: 0.94rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .stu-meta {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    /* QR Print Grid */
+    .qr-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .qr-card {
+      background: #ffffff;
+      color: #111111;
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+      border: 1px solid #d0d7d2;
+      break-inside: avoid;
+    }
+
+    .qr-card .qr-target {
+      display: flex;
+      justify-content: center;
+      margin: 6px auto;
+    }
+
+    .qr-card .qr-name {
+      font-weight: 700;
+      font-size: 0.82rem;
+      line-height: 1.2;
+      margin-top: 4px;
+    }
+
+    .qr-card .qr-id {
+      font-size: 0.7rem;
+      color: #444;
+      font-family: monospace;
+    }
+
+    /* Bottom Navigation */
+    nav.bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(16, 23, 18, 0.96);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      z-index: 30;
+    }
+
+    nav.bottom-nav button {
+      background: none;
+      border: none;
+      color: var(--muted);
+      padding: 10px 4px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+    }
+
+    nav.bottom-nav button.active {
+      color: var(--accent);
+    }
+
+    nav.bottom-nav button span.ico {
+      font-size: 1.15rem;
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .helper-text {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    /* Print Styles for QR Stickers */
+    @media print {
+      body { background: #fff; color: #000; padding: 0; }
+      header, nav.bottom-nav, .no-print { display: none !important; }
+      .tab-panel { display: none !important; }
+      #tab-qr { display: block !important; }
+      .card { border: none; padding: 0; background: #fff; }
+      .qr-grid { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+      .qr-card { border: 1px dashed #666; box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Science Book Check</h1>
+    <div class="sub" id="headerSubtitle">Offline Multi-Class QR Tracker</div>
+  </div>
+  <button class="btn btn-sm" onclick="exportCSV()">Export CSV</button>
+</header>
+
+<div class="container">
+  <!-- Active Class & Assignment Selector -->
+  <div class="selectors no-print">
+    <div class="field-box">
+      <label for="classSelect">Science Class</label>
+      <select id="classSelect" onchange="onClassChange()"></select>
+    </div>
+    <div class="field-box">
+      <label for="taskSelect">Book / Assignment</label>
+      <select id="taskSelect" onchange="onTaskChange()"></select>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-row no-print">
+    <div class="stat">
+      <div class="num" id="statSent">0</div>
+      <div class="lbl">Sent Book</div>
+    </div>
+    <div class="stat pending">
+      <div class="num" id="statPending">0</div>
+      <div class="lbl">Not Sent</div>
+    </div>
+    <div class="stat total">
+      <div class="num" id="statTotal">0</div>
+      <div class="lbl">Total Students</div>
+    </div>
+  </div>
+
+  <!-- TAB 1: SCAN -->
+  <section id="tab-scan" class="tab-panel active">
+    <div class="card">
+      <div class="card-title">
+        <span>QR Book Scanner</span>
+        <button class="btn btn-sm btn-primary" id="scanToggleBtn" onclick="toggleScanner()">Start Camera</button>
+      </div>
+      <div id="scanBanner" class="scan-banner"></div>
+      <div id="reader"></div>
+      <div class="inline-add">
+        <input type="text" id="manualIdInput" placeholder="Or type/paste Student ID (e.g. 4S1-01)..." onkeydown="if(event.key==='Enter') handleScanCode(this.value)" />
+        <button class="btn btn-primary" onclick="handleScanCode(document.getElementById('manualIdInput').value)">Check</button>
+      </div>
+      <div class="helper-text">Point camera at the QR sticker on the student's Science book cover.</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Quick Status (<span id="quickListLabel">All</span>)</span>
+        <div class="pills" style="margin:0;">
+          <button class="pill active" data-filter="all" onclick="setFilter('all', this)">All</button>
+          <button class="pill" data-filter="pending" onclick="setFilter('pending', this)">Not Sent</button>
+          <button class="pill" data-filter="sent" onclick="setFilter('sent', this)">Sent</button>
+        </div>
+      </div>
+      <div class="student-list" id="scanChecklist"></div>
+    </div>
+  </section>
+
+  <!-- TAB 2: CHECKLIST -->
+  <section id="tab-list" class="tab-panel">
+    <div class="card">
+      <div class="card-title">
+        <span>Class Checklist</span>
+        <button class="btn btn-sm btn-danger" onclick="resetCurrentTask()">Uncheck All</button>
+      </div>
+      <div class="inline-add" style="margin-bottom:10px;">
+        <input type="text" id="newTaskInput" placeholder="New book check (e.g. Peka Exp 2 / Buku Latihan)" />
+        <button class="btn btn-primary" onclick="addTask()">+ Add</button>
+      </div>
+      <div class="pills">
+        <button class="pill active" onclick="setFilter('all', this)">All</button>
+        <button class="pill" onclick="setFilter('pending', this)">Not Sent Yet</button>
+        <button class="pill" onclick="setFilter('sent', this)">Already Sent</button>
+      </div>
+      <div class="student-list" id="fullChecklist"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: QR CODES -->
+  <section id="tab-qr" class="tab-panel">
+    <div class="card">
+      <div class="card-title no-print">
+        <span>Printable Student QR Stickers</span>
+        <button class="btn btn-sm btn-primary" onclick="window.print()">Print / Save PDF</button>
+      </div>
+      <p class="helper-text no-print">Print these QR cards once and have each student paste theirs on the front cover of their Science book.</p>
+      <div class="qr-grid" id="qrGrid"></div>
+    </div>
+  </section>
+
+  <!-- TAB 4: MANAGE CLASSES -->
+  <section id="tab-manage" class="tab-panel">
+    <div class="card">
+      <div class="card-title"><span>1. Add Science Class</span></div>
+      <div class="inline-add">
+        <input type="text" id="newClassName" placeholder="Class name (e.g. 4 Sains 1, 3 Amanah)" />
+        <button class="btn btn-primary" onclick="addClass()">Create</button>
+      </div>
+      <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;" id="classChips"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>2. Add Students to <strong id="manageClassName" style="color:var(--accent);"></strong></span></div>
+      <textarea id="bulkStudentsInput" rows="5" placeholder="Paste student names (one per line), e.g.&#10;Ahmad Danial&#10;Nur Aisyah&#10;Lim Wei Jie"></textarea>
+      <div style="margin-top:8px; display:flex; gap:8px;">
+        <button class="btn btn-primary" onclick="bulkAddStudents()">Add Students</button>
+        <button class="btn btn-danger" onclick="deleteCurrentClass()">Delete Class</button>
+      </div>
+      <div class="helper-text">Each student automatically gets a permanent unique QR ID tied to this class.</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>3. Backup & Restore Data</span></div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn" onclick="exportBackupJSON()">Download JSON Backup</button>
+        <label class="btn" style="cursor:pointer;">
+          Restore JSON
+          <input type="file" accept=".json" style="display:none;" onchange="importBackupJSON(event)" />
+        </label>
+      </div>
+      <div class="helper-text">All data is stored locally on your phone. Export a JSON backup occasionally to keep records safe.</div>
+    </div>
+  </section>
+</div>
+
+<!-- Bottom Nav -->
+<nav class="bottom-nav no-print">
+  <button class="active" onclick="switchTab('scan', this)"><span class="ico">📷</span>Scan</button>
+  <button onclick="switchTab('list', this)"><span class="ico">☑️</span>Checklist</button>
+  <button onclick="switchTab('qr', this)"><span class="ico">🏷️</span>QR Cards</button>
+  <button onclick="switchTab('manage', this)"><span class="ico">⚙️</span>Classes</button>
+</nav>
+
+<script>
+  const STORAGE_KEY = "science_book_qr_tracker_v1";
+
+  // Default starter data with >3 Science classes
+  const defaultState = {
+    activeClassId: "c1",
+    activeTaskId: "t1",
+    classes: [
+      { id: "c1", name: "4 Sains 1", code: "4S1" },
+      { id: "c2", name: "4 Sains 2", code: "4S2" },
+      { id: "c3", name: "3 Amanah",  code: "3AM" },
+      { id: "c4", name: "3 Bestari", code: "3BS" }
+    ],
+    students: [
+      { id: "4S1-01", classId: "c1", name: "Ahmad Danial" },
+      { id: "4S1-02", classId: "c1", name: "Nur Aisyah" },
+      { id: "4S1-03", classId: "c1", name: "Lim Wei Jie" },
+      { id: "4S2-01", classId: "c2", name: "Siti Aminah" },
+      { id: "4S2-02", classId: "c2", name: "Kavitha Nair" },
+      { id: "3AM-01", classId: "c3", name: "Muhammad Hafiz" },
+      { id: "3AM-02", classId: "c3", name: "Tan Mei Ling" },
+      { id: "3BS-01", classId: "c4", name: "Arif Hakim" },
+      { id: "3BS-02", classId: "c4", name: "Chong Kai Xuan" }
+    ],
+    tasks: [
+      { id: "t1", classId: "c1", title: "Buku Latihan Sains - Bab 1" },
+      { id: "t2", classId: "c2", title: "Buku Latihan Sains - Bab 1" },
+      { id: "t3", classId: "c3", title: "Laporan Eksperimen 1" },
+      { id: "t4", classId: "c4", title: "Laporan Eksperimen 1" }
+    ],
+    // checks[taskId][studentId] = timestamp string
+    checks: {}
+  };
+
+  let state = loadState();
+  let currentFilter = "all";
+  let html5QrCode = null;
+  let isScanning = false;
+  let lastScanCode = "";
+  let lastScanTime = 0;
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return JSON.parse(JSON.stringify(defaultState));
+      return JSON.parse(raw);
+    } catch (e) {
+      return JSON.parse(JSON.stringify(defaultState));
+    }
+  }
+
+  function saveState() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+
+  function beep(freq = 880, duration = 120) {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      gain.gain.value = 0.12;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      setTimeout(() => { osc.stop(); ctx.close(); }, duration);
+    } catch (e) {}
+  }
+
+  function showBanner(type, msg) {
+    const el = document.getElementById("scanBanner");
+    el.className = "scan-banner " + type;
+    el.textContent = msg;
+  }
+
+  function getActiveClass() {
+    return state.classes.find(c => c.id === state.activeClassId) || state.classes[0];
+  }
+
+  function getClassTasks(classId) {
+    return state.tasks.filter(t => t.classId === classId);
+  }
+
+  function getActiveTask() {
+    const cls = getActiveClass();
+    if (!cls) return null;
+    const tasks = getClassTasks(cls.id);
+    let task = tasks.find(t => t.id === state.activeTaskId);
+    if (!task && tasks.length > 0) {
+      task = tasks[0];
+      state.activeTaskId = task.id;
+    }
+    return task || null;
+  }
+
+  function renderSelectors() {
+    const classSel = document.getElementById("classSelect");
+    classSel.innerHTML = "";
+    state.classes.forEach(c => {
+      const opt = document.createElement("option");
+      opt.value = c.id;
+      opt.textContent = c.name;
+      if (c.id === state.activeClassId) opt.selected = true;
+      classSel.appendChild(opt);
+    });
+
+    const cls = getActiveClass();
+    const taskSel = document.getElementById("taskSelect");
+    taskSel.innerHTML = "";
+    const tasks = cls ? getClassTasks(cls.id) : [];
+    if (tasks.length === 0) {
+      const opt = document.createElement("option");
+      opt.value = "";
+      opt.textContent = "(No book check yet)";
+      taskSel.appendChild(opt);
+    } else {
+      tasks.forEach(t => {
+        const opt = document.createElement("option");
+        opt.value = t.id;
+        opt.textContent = t.title;
+        if (t.id === state.activeTaskId) opt.selected = true;
+        taskSel.appendChild(opt);
+      });
+    }
+
+    document.getElementById("manageClassName").textContent = cls ? cls.name : "";
+  }
+
+  function onClassChange() {
+    state.activeClassId = document.getElementById("classSelect").value;
+    const tasks = getClassTasks(state.activeClassId);
+    state.activeTaskId = tasks.length ? tasks[0].id : "";
+    saveState();
+    renderAll();
+  }
+
+  function onTaskChange() {
+    state.activeTaskId = document.getElementById("taskSelect").value;
+    saveState();
+    renderAll();
+  }
+
+  function setFilter(filter, btn) {
+    currentFilter = filter;
+    document.querySelectorAll(".pill").forEach(p => {
+      p.classList.toggle("active", p.textContent.toLowerCase().includes(filter === "all" ? "all" : filter === "pending" ? "not" : "sent"));
+    });
+    const labelMap = { all: "All", pending: "Not Sent", sent: "Sent" };
+    document.getElementById("quickListLabel").textContent = labelMap[filter];
+    renderChecklists();
+  }
+
+  function toggleStudentCheck(studentId) {
+    const task = getActiveTask();
+    if (!task) {
+      alert("Create a book/assignment check first in the Checklist tab.");
+      return;
+    }
+    if (!state.checks[task.id]) state.checks[task.id] = {};
+    if (state.checks[task.id][studentId]) {
+      delete state.checks[task.id][studentId];
+    } else {
+      state.checks[task.id][studentId] = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    }
+    saveState();
+    renderChecklists();
+  }
+
+  function handleScanCode(rawCode) {
+    const code = (rawCode || "").trim().toUpperCase();
+    if (!code) return;
+    document.getElementById("manualIdInput").value = "";
+
+    const cls = getActiveClass();
+    const task = getActiveTask();
+    if (!cls || !task) {
+      showBanner("err", "Please select or create a Class and Book Check first.");
+      beep(240, 220);
+      return;
+    }
+
+    const student = state.students.find(s => s.id.toUpperCase() === code);
+    if (!student) {
+      showBanner("err", `Unknown QR ID: "${code}"`);
+      beep(240, 240);
+      return;
+    }
+
+    if (student.classId !== cls.id) {
+      const otherClass = state.classes.find(c => c.id === student.classId);
+      showBanner("warn", `Wrong Class! ${student.name} belongs to ${otherClass ? otherClass.name : "another class"}.`);
+      beep(330, 220);
+      return;
+    }
+
+    if (!state.checks[task.id]) state.checks[task.id] = {};
+    if (state.checks[task.id][student.id]) {
+      showBanner("warn", `Already Checked: ${student.name} (${student.id}) at ${state.checks[task.id][student.id]}`);
+      beep(520, 110);
+      return;
+    }
+
+    const timeStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    state.checks[task.id][student.id] = timeStr;
+    saveState();
+    renderChecklists();
+    showBanner("ok", `✓ Book Checked: ${student.name} (${student.id})`);
+    beep(920, 130);
+  }
+
+  function renderChecklists() {
+    const cls = getActiveClass();
+    const task = getActiveTask();
+    const students = cls ? state.students.filter(s => s.classId === cls.id) : [];
+    const taskChecks = (task && state.checks[task.id]) ? state.checks[task.id] : {};
+
+    let sentCount = 0;
+    students.forEach(s => { if (taskChecks[s.id]) sentCount++; });
+    document.getElementById("statSent").textContent = sentCount;
+    document.getElementById("statPending").textContent = students.length - sentCount;
+    document.getElementById("statTotal").textContent = students.length;
+
+    const filtered = students.filter(s => {
+      const isSent = !!taskChecks[s.id];
+      if (currentFilter === "sent") return isSent;
+      if (currentFilter === "pending") return !isSent;
+      return true;
+    });
+
+    const buildHTML = () => {
+      if (students.length === 0) {
+        return `<div class="helper-text">No students in this class yet. Go to <strong>Classes</strong> tab to add students.</div>`;
+      }
+      if (filtered.length === 0) {
+        return `<div class="helper-text">No students match this filter.</div>`;
+      }
+      return filtered.map(s => {
+        const checkedTime = taskChecks[s.id];
+        return `
+          <div class="student-item ${checkedTime ? "checked" : ""}" onclick="toggleStudentCheck('${s.id}')">
+            <div class="stu-left">
+              <div class="checkbox-box">${checkedTime ? "✓" : ""}</div>
+              <div>
+                <div class="stu-name">${escapeHtml(s.name)}</div>
+                <div class="stu-meta">${s.id} ${checkedTime ? "• Sent at " + checkedTime : "• Pending"}</div>
+              </div>
+            </div>
+            <span style="font-size:0.78rem; color:${checkedTime ? "var(--accent)" : "var(--muted)"}; font-weight:600;">
+              ${checkedTime ? "SENT" : "NOT SENT"}
+            </span>
+          </div>
+        `;
+      }).join("");
+    };
+
+    const html = buildHTML();
+    document.getElementById("scanChecklist").innerHTML = html;
+    document.getElementById("fullChecklist").innerHTML = html;
+  }
+
+  function renderQRCards() {
+    const cls = getActiveClass();
+    const grid = document.getElementById("qrGrid");
+    grid.innerHTML = "";
+    if (!cls) return;
+
+    const students = state.students.filter(s => s.classId === cls.id);
+    if (students.length === 0) {
+      grid.innerHTML = `<div class="helper-text">No students in ${escapeHtml(cls.name)} yet.</div>`;
+      return;
+    }
+
+    students.forEach(s => {
+      const card = document.createElement("div");
+      card.className = "qr-card";
+      card.innerHTML = `
+        <div style="font-size:0.68rem; font-weight:700; color:#2b5936;">SCIENCE • ${escapeHtml(cls.name)}</div>
+        <div class="qr-target" id="qr-${s.id}"></div>
+        <div class="qr-name">${escapeHtml(s.name)}</div>
+        <div class="qr-id">${s.id}</div>
+      `;
+      grid.appendChild(card);
+
+      const target = card.querySelector(".qr-target");
+      if (typeof QRCode !== "undefined") {
+        new QRCode(target, {
+          text: s.id,
+          width: 112,
+          height: 112,
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      } else {
+        target.textContent = s.id;
+      }
+    });
+  }
+
+  function renderManageTab() {
+    const chips = document.getElementById("classChips");
+    chips.innerHTML = state.classes.map(c => `
+      <button class="pill ${c.id === state.activeClassId ? "active" : ""}" onclick="selectClassFromChip('${c.id}')">
+        ${escapeHtml(c.name)} (${state.students.filter(s => s.classId === c.id).length})
+      </button>
+    `).join("");
+  }
+
+  function selectClassFromChip(id) {
+    state.activeClassId = id;
+    const tasks = getClassTasks(id);
+    state.activeTaskId = tasks.length ? tasks[0].id : "";
+    saveState();
+    renderAll();
+  }
+
+  function addClass() {
+    const input = document.getElementById("newClassName");
+    const name = input.value.trim();
+    if (!name) return;
+
+    const code = name.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 4) || "CLS";
+    const id = "c_" + Date.now();
+    const taskId = "t_" + Date.now();
+
+    state.classes.push({ id, name, code });
+    state.tasks.push({ id: taskId, classId: id, title: "Buku Latihan Sains 1" });
+    state.activeClassId = id;
+    state.activeTaskId = taskId;
+    input.value = "";
+    saveState();
+    renderAll();
+  }
+
+  function deleteCurrentClass() {
+    const cls = getActiveClass();
+    if (!cls) return;
+    if (state.classes.length <= 1) {
+      alert("At least one class must remain.");
+      return;
+    }
+    if (!confirm(`Delete class "${cls.name}" and all its students?`)) return;
+
+    state.classes = state.classes.filter(c => c.id !== cls.id);
+    state.students = state.students.filter(s => s.classId !== cls.id);
+    state.tasks = state.tasks.filter(t => t.classId !== cls.id);
+    state.activeClassId = state.classes[0].id;
+    const tasks = getClassTasks(state.activeClassId);
+    state.activeTaskId = tasks.length ? tasks[0].id : "";
+    saveState();
+    renderAll();
+  }
+
+  function bulkAddStudents() {
+    const cls = getActiveClass();
+    if (!cls) return;
+    const raw = document.getElementById("bulkStudentsInput").value;
+    const names = raw.split(/\r?\n/).map(n => n.trim()).filter(Boolean);
+    if (names.length === 0) return;
+
+    const existing = state.students.filter(s => s.classId === cls.id);
+    let nextNum = existing.length + 1;
+
+    names.forEach(name => {
+      let candidateId = "";
+      do {
+        candidateId = `${cls.code}-${String(nextNum).padStart(2, "0")}`;
+        nextNum++;
+      } while (state.students.some(s => s.id === candidateId));
+
+      state.students.push({
+        id: candidateId,
+        classId: cls.id,
+        name
+      });
+    });
+
+    document.getElementById("bulkStudentsInput").value = "";
+    saveState();
+    renderAll();
+    alert(`Added ${names.length} student(s) to ${cls.name}.`);
+  }
+
+  function addTask() {
+    const cls = getActiveClass();
+    if (!cls) return;
+    const input = document.getElementById("newTaskInput");
+    const title = input.value.trim();
+    if (!title) return;
+
+    const id = "t_" + Date.now();
+    state.tasks.push({ id, classId: cls.id, title });
+    state.activeTaskId = id;
+    input.value = "";
+    saveState();
+    renderAll();
+  }
+
+  function resetCurrentTask() {
+    const task = getActiveTask();
+    if (!task) return;
+    if (!confirm(`Clear all checkmarks for "${task.title}"?`)) return;
+    state.checks[task.id] = {};
+    saveState();
+    renderChecklists();
+  }
+
+  async function toggleScanner() {
+    const btn = document.getElementById("scanToggleBtn");
+    if (isScanning && html5QrCode) {
+      await html5QrCode.stop();
+      isScanning = false;
+      btn.textContent = "Start Camera";
+      return;
+    }
+
+    if (typeof Html5Qrcode === "undefined") {
+      showBanner("err", "QR Camera library not loaded. Check internet once or use manual ID box below.");
+      return;
+    }
+
+    try {
+      html5QrCode = new Html5Qrcode("reader");
+      await html5QrCode.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 220, height: 220 } },
+        (decodedText) => {
+          const now = Date.now();
+          if (decodedText === lastScanCode && now - lastScanTime < 2200) return;
+          lastScanCode = decodedText;
+          lastScanTime = now;
+          handleScanCode(decodedText);
+        }
+      );
+      isScanning = true;
+      btn.textContent = "Stop Camera";
+    } catch (err) {
+      showBanner("err", "Camera permission denied or unavailable. Open via HTTPS/localhost or grant camera permission.");
+    }
+  }
+
+  function switchTab(tabName, btn) {
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+    document.getElementById("tab-" + tabName).classList.add("active");
+    document.querySelectorAll("nav.bottom-nav button").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    if (tabName === "qr") renderQRCards();
+  }
+
+  function exportCSV() {
+    const cls = getActiveClass();
+    const task = getActiveTask();
+    if (!cls || !task) return;
+    const students = state.students.filter(s => s.classId === cls.id);
+    const taskChecks = state.checks[task.id] || {};
+
+    const rows = [["Class", "Book/Assignment", "Student ID", "Student Name", "Status", "Time"]];
+    students.forEach(s => {
+      const t = taskChecks[s.id] || "";
+      rows.push([cls.name, task.title, s.id, s.name, t ? "Sent" : "Not Sent", t]);
+    });
+
+    const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+    downloadFile(csv, `${cls.name}_${task.title}.csv`.replace(/\s+/g, "_"), "text/csv");
+  }
+
+  function exportBackupJSON() {
+    downloadFile(JSON.stringify(state, null, 2), "science_book_tracker_backup.json", "application/json");
+  }
+
+  function importBackupJSON(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(reader.result);
+        if (parsed.classes && parsed.students) {
+          state = parsed;
+          saveState();
+          renderAll();
+          alert("Backup restored successfully.");
+        }
+      } catch (err) {
+        alert("Invalid backup JSON file.");
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  function downloadFile(content, filename, mime) {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, m => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[m]));
+  }
+
+  function renderAll() {
+    renderSelectors();
+    renderChecklists();
+    renderManageTab();
+    if (document.getElementById("tab-qr").classList.contains("active")) {
+      renderQRCards();
+    }
+  }
+
+  renderAll();
+</script>
+</body>
+</html>
